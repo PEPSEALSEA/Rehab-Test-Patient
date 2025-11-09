@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sample Data Sender</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 500px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #667eea;
+            margin-bottom: 30px;
+            text-align: center;
+            font-size: 28px;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        button {
+            flex: 1;
+            padding: 14px 20px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        #startBtn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        #startBtn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        #startBtn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        #stopBtn {
+            background: #f44336;
+            color: white;
+            display: none;
+        }
+
+        #stopBtn:hover {
+            background: #d32f2f;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(244, 67, 54, 0.3);
+        }
+
+        .status {
+            margin-top: 25px;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            font-weight: 600;
+            display: none;
+        }
+
+        .status.success {
+            background: #e8f5e9;
+            color: #2e7d32;
+            border: 2px solid #4caf50;
+        }
+
+        .status.error {
+            background: #ffebee;
+            color: #c62828;
+            border: 2px solid #f44336;
+        }
+
+        .status.info {
+            background: #e3f2fd;
+            color: #1565c0;
+            border: 2px solid #2196f3;
+        }
+
+        .log {
+            margin-top: 25px;
+            max-height: 200px;
+            overflow-y: auto;
+            background: #f5f5f5;
+            border-radius: 10px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            display: none;
+        }
+
+        .log-entry {
+            padding: 5px 0;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+
+        .log-time {
+            color: #666;
+            margin-right: 10px;
+        }
+
+        .log-success {
+            color: #2e7d32;
+        }
+
+        .log-error {
+            color: #c62828;
+        }
+
+        .counter {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 18px;
+            color: #667eea;
+            font-weight: 600;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 Sample Data Sender</h1>
+        
+        <div class="form-group">
+            <label for="patientId">Patient ID</label>
+            <input type="text" id="patientId" placeholder="e.g., PT-123456789" value="PT-TEST-001">
+        </div>
+
+        <div class="form-group">
+            <label for="delay">Delay Between Sends (seconds)</label>
+            <input type="number" id="delay" min="1" max="300" value="5" step="1">
+        </div>
+
+        <div class="button-group">
+            <button id="startBtn">Start Sending</button>
+            <button id="stopBtn">Stop</button>
+        </div>
+
+        <div class="counter" id="counter"></div>
+        <div class="status" id="status"></div>
+        <div class="log" id="log"></div>
+    </div>
+
+    <script>
+        const API_URL = "https://script.google.com/macros/s/AKfycbwOIWUdbLHsMl4Bwgh8TiauBvPQKVOy7XEFXy6grauL8V55qaFS0D4xtKoTtXmJCAnmGw/exec";
+        
+        let intervalId = null;
+        let sendCount = 0;
+
+        const patientIdInput = document.getElementById('patientId');
+        const delayInput = document.getElementById('delay');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const status = document.getElementById('status');
+        const log = document.getElementById('log');
+        const counter = document.getElementById('counter');
+
+        function generateSampleData(patientId) {
+            const now = new Date().toISOString();
+            
+            // Generate realistic sample data
+            const pulse = Math.floor(Math.random() * 40) + 60; // 60-100 bpm
+            const movement = Math.random() * 2; // 0-2 movement magnitude
+            const sleepScore = Math.floor(Math.random() * 30) + 70; // 70-100 sleep quality
+            
+            // Generate joint angles
+            const jointAngle = {
+                shoulder: Math.floor(Math.random() * 180),
+                elbow: Math.floor(Math.random() * 145),
+                hip: Math.floor(Math.random() * 125),
+                knee: Math.floor(Math.random() * 140),
+                ankle: Math.floor(Math.random() * 50)
+            };
+
+            return {
+                action: "submitData",
+                timestamp: now,
+                patientId: patientId,
+                pulse: pulse,
+                movementMagnitude: movement,
+                sleepQualityScore: sleepScore,
+                jointAngle: jointAngle
+            };
+        }
+
+        function showStatus(message, type) {
+            status.textContent = message;
+            status.className = `status ${type}`;
+            status.style.display = 'block';
+        }
+
+        function addLogEntry(message, type) {
+            log.style.display = 'block';
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            
+            const time = new Date().toLocaleTimeString();
+            entry.innerHTML = `<span class="log-time">[${time}]</span><span class="log-${type}">${message}</span>`;
+            
+            log.insertBefore(entry, log.firstChild);
+            
+            // Keep only last 20 entries
+            while (log.children.length > 20) {
+                log.removeChild(log.lastChild);
+            }
+        }
+
+        function updateCounter() {
+            counter.style.display = 'block';
+            counter.textContent = `Data sent: ${sendCount} times`;
+        }
+
+        async function sendData() {
+            const patientId = patientIdInput.value.trim();
+            
+            if (!patientId) {
+                showStatus('Please enter a Patient ID', 'error');
+                stopSending();
+                return;
+            }
+
+            const data = generateSampleData(patientId);
+            
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    sendCount++;
+                    updateCounter();
+                    showStatus(`✓ Data sent successfully (Pulse: ${data.pulse}, Movement: ${data.movementMagnitude.toFixed(2)})`, 'success');
+                    addLogEntry(`Success - Pulse: ${data.pulse} bpm, Sleep: ${data.sleepQualityScore}`, 'success');
+                } else {
+                    showStatus(`✗ Error: ${result.message || 'Unknown error'}`, 'error');
+                    addLogEntry(`Error: ${result.message || 'Unknown error'}`, 'error');
+                }
+            } catch (error) {
+                showStatus(`✗ Network error: ${error.message}`, 'error');
+                addLogEntry(`Network error: ${error.message}`, 'error');
+            }
+        }
+
+        function startSending() {
+            const delay = parseInt(delayInput.value) * 1000;
+            
+            if (!patientIdInput.value.trim()) {
+                showStatus('Please enter a Patient ID', 'error');
+                return;
+            }
+            
+            if (delay < 1000) {
+                showStatus('Delay must be at least 1 second', 'error');
+                return;
+            }
+
+            sendCount = 0;
+            startBtn.style.display = 'none';
+            stopBtn.style.display = 'block';
+            patientIdInput.disabled = true;
+            delayInput.disabled = true;
+            
+            showStatus('🚀 Sending data...', 'info');
+            addLogEntry('Started sending sample data', 'success');
+            
+            // Send first data immediately
+            sendData();
+            
+            // Then send at intervals
+            intervalId = setInterval(sendData, delay);
+        }
+
+        function stopSending() {
+            if (intervalId) {
+                clearInterval(intervalId);
+                intervalId = null;
+            }
+            
+            startBtn.style.display = 'block';
+            stopBtn.style.display = 'none';
+            patientIdInput.disabled = false;
+            delayInput.disabled = false;
+            
+            showStatus('⏸ Stopped sending data', 'info');
+            addLogEntry(`Stopped - Total sent: ${sendCount}`, 'success');
+        }
+
+        startBtn.addEventListener('click', startSending);
+        stopBtn.addEventListener('click', stopSending);
+
+        // Allow Enter key to start
+        patientIdInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && !intervalId) {
+                startSending();
+            }
+        });
+
+        delayInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && !intervalId) {
+                startSending();
+            }
+        });
+    </script>
+</body>
+</html>
